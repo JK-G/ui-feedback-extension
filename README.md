@@ -57,6 +57,8 @@ Pracujesz w **sesji testów** (np. „Testy: app.example.com · 25.11”). Na g�
 | Element | `Alt+Shift+C` | `C` |
 | Pinezka | `Alt+Shift+P` | `P` |
 
+**Narzędziownik pod myszą:** przytrzymaj prawy przycisk na stronie i przewiń kółkiem. Przy kursorze otworzy się lista narzędzi (Pinezka, Element, Fragment, Ekran, Cała strona), kółko przesuwa wybór, a puszczenie przycisku uruchamia narzędzie. `Esc` zamyka listę. Działa na Windowsie przy otwartym panelu. Na Macu i Linuksie menu kontekstowe otwiera się już przy wciśnięciu przycisku, więc gest nie zadziała.
+
 `Esc` albo ten sam skrót jeszcze raz anuluje zaznaczanie. Skróty zmienisz w `chrome://extensions/shortcuts`. Jeśli po aktualizacji wtyczki nie działają, ustaw je tam ręcznie.
 
 **Eksport sesji (ZIP):** `raport.md` (spis uwag + każda uwaga ze stronami, błędami i załącznikami), `dane.json`, `media/`. **Eksport MD** pobiera sam raport jako plik `.md` (bez zrzutów i nagrań), „Kopiuj” daje raport do schowka, a w rozwiniętej uwadze jest „Kopiuj jako Markdown” dla pojedynczej uwagi (np. do ClickUp).

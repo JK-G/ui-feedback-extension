@@ -1272,6 +1272,8 @@ function renderToolsState() {
 
 const TOOL_KEYS = { s: 'area', c: 'element', p: 'pin' };
 const TOOL_COMMANDS = { 'tool-area': 'area', 'tool-element': 'element', 'tool-pin': 'pin' };
+// Narzędzia, które wolno uruchomić z narzędziownika na stronie (lista w content/agent.js).
+const MENU_TOOLS = ['pin', 'element', 'area', 'visible', 'full'];
 
 // Skrót użyty w trakcie zaznaczania anuluje je, tak jak Esc.
 function runTool(name) {
@@ -1445,6 +1447,11 @@ function bindBrowserEvents() {
 
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (!sender.tab || !state.session) return;
+    if (msg.type === 'uifb:run-tool') {
+      // Narzędziownik na stronie (prawy przycisk + kółko) w aktywnej karcie okna tego panelu.
+      if (sender.tab.windowId === state.windowId && sender.tab.active && MENU_TOOLS.includes(msg.tool)) runTool(msg.tool);
+      return;
+    }
     const d = draft();
     if (isEmpty(d)) return;
     if (msg.type === 'uifb:page-logs') {

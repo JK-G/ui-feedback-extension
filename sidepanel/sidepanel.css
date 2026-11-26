@@ -1,29 +1,30 @@
 :root {
-  --bg: #f6f5fa;
+  --bg: #f5f5f5;
   --card: #ffffff;
-  --text: #1c1830;
-  --muted: #6b6684;
-  --line: #e4e1ee;
-  --accent: #6d28d9;
-  --accent-soft: #efe8fd;
+  --text: #18181b;
+  --muted: #6b6b70;
+  --line: #e4e4e7;
+  --accent: #18181b;
+  --accent-soft: #ededee;
   --accent-text: #ffffff;
   --danger: #c62f3b;
   --danger-soft: #fdecee;
   --warn: #a15c07;
   --warn-soft: #fdf3e2;
-  --shadow: 0 1px 2px rgba(28, 24, 48, 0.06);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   --radius: 10px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15131d;
-    --card: #1e1b29;
-    --text: #ece9f5;
-    --muted: #9d97b3;
-    --line: #2f2b3d;
-    --accent: #8b5cf6;
-    --accent-soft: #2c2342;
+    --bg: #141414;
+    --card: #1e1e1f;
+    --text: #ededed;
+    --muted: #a1a1a6;
+    --line: #303033;
+    --accent: #f4f4f5;
+    --accent-soft: #2c2c2f;
+    --accent-text: #18181b;
     --danger: #f0707a;
     --danger-soft: #3a1f25;
     --warn: #f0b45c;
@@ -120,12 +121,15 @@ textarea:focus, .cap:focus { border-color: var(--accent); }
 }
 .btn:hover { background: var(--accent-soft); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary:hover { opacity: .86; }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); }
 .btn.danger:hover, .btn.confirm { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
-.btn.link { border: none; background: none; height: auto; padding: 0; color: var(--accent); }
-.btn.link:hover { text-decoration: underline; background: none; }
+.btn.link {
+  border: none; background: none; height: auto; padding: 0; color: var(--text);
+  text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px;
+}
+.btn.link:hover { text-decoration-color: currentColor; background: none; }
 .btn.link.confirm { background: none; }
 .btn:disabled { opacity: .5; cursor: default; }
 kbd { font: 10px ui-monospace, Menlo, monospace; opacity: .7; margin-left: 4px; }

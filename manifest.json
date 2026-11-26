@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UI Feedback",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Panel boczny do testów UI: notatki, zrzuty ekranu, oznaczanie elementów, dane z konsoli, nagrywanie ekranu i ścieżka przeklikania.",
   "minimum_chrome_version": "116",
   "permissions": [

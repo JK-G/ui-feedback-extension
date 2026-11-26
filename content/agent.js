@@ -214,11 +214,25 @@
     const host = document.createElement('uifb-overlay');
     host.style.cssText = `all: initial; position: fixed; inset: 0; z-index: 2147483647; pointer-events: ${interactive ? 'auto' : 'none'}; cursor: ${interactive ? 'crosshair' : 'default'};`;
     const root = host.attachShadow({ mode: 'closed' });
-    document.documentElement.appendChild(host);
+    // Otwarte okno modalne (<dialog>) wyłącza wszystko poza sobą: nakładka poza nim nie przyjmuje
+    // kliknięć ani fokusu, więc musi trafić do jego środka.
+    let parent = document.documentElement;
+    try {
+      const modals = document.querySelectorAll('dialog:modal');
+      if (modals.length) parent = modals[modals.length - 1];
+    } catch (_) {}
+    parent.appendChild(host);
+    // Warstwa wierzchnia: nad oknami modalnymi i popoverami strony, niezależnie od z-index i transformacji.
+    try {
+      host.popover = 'manual';
+      host.showPopover();
+    } catch (_) {
+      host.removeAttribute('popover');
+    }
     return { host, root };
   }
 
-  const HINT_CSS = `.hint{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#1f1147;color:#fff;font:13px/1.4 system-ui,-apple-system,sans-serif;padding:8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}`;
+  const HINT_CSS = `.hint{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#111;color:#fff;font:13px/1.4 system-ui,-apple-system,sans-serif;padding:8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}`;
 
   // --- Oznaczanie elementu -------------------------------------------------------
   // pin = true: ten sam wybór, ale wynik zawiera też kliknięty punkt (pinezka z komentarzem).
@@ -226,8 +240,8 @@
     return new Promise((resolve) => {
       const { host, root } = makeHost(false);
       root.innerHTML = `<style>
-        .box{position:fixed;border:2px solid #7c3aed;background:rgba(124,58,237,.12);border-radius:3px;pointer-events:none;display:none}
-        .tag{position:fixed;background:#7c3aed;color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;padding:2px 6px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none}
+        .box{position:fixed;border:2px solid #111;outline:1px solid #fff;background:rgba(0,0,0,.08);border-radius:3px;pointer-events:none;display:none}
+        .tag{position:fixed;background:#111;color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;padding:2px 6px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none}
         ${HINT_CSS}
       </style><div class="box"></div><div class="tag"></div><div class="hint">${pin ? 'Kliknij miejsce, które chcesz skomentować. Esc anuluje.' : 'Kliknij element, który chcesz oznaczyć. Esc anuluje.'}</div>`;
       const box = root.querySelector('.box');
@@ -333,13 +347,13 @@
       host.style.cursor = 'default';
       const W = 280;
       root.innerHTML = `<style>
-        .pin{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;box-sizing:border-box;border-radius:50%;border:2.5px solid #7c3aed;background:rgba(124,58,237,.18);box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.35);pointer-events:none}
-        .bubble{position:fixed;width:${W}px;box-sizing:border-box;background:#fff;color:#1c1830;border-radius:10px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.3);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-        textarea{display:block;width:100%;box-sizing:border-box;min-height:54px;resize:none;border:1px solid #d9d4ea;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;background:#fff;outline:none}
-        textarea:focus{border-color:#7c3aed}
+        .pin{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;box-sizing:border-box;border-radius:50%;border:2.5px solid #111;background:rgba(0,0,0,.12);box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.35);pointer-events:none}
+        .bubble{position:fixed;width:${W}px;box-sizing:border-box;background:#fff;color:#18181b;border-radius:10px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.3);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+        textarea{display:block;width:100%;box-sizing:border-box;min-height:54px;resize:none;border:1px solid #d4d4d8;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;background:#fff;outline:none}
+        textarea:focus{border-color:#111}
         .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
-        .keys{font-size:11px;color:#6b6684}
-        button{font:inherit;font-weight:600;color:#fff;background:#6d28d9;border:none;border-radius:6px;padding:5px 12px;cursor:pointer}
+        .keys{font-size:11px;color:#6b6b70}
+        button{font:inherit;font-weight:600;color:#fff;background:#111;border:none;border-radius:6px;padding:5px 12px;cursor:pointer}
       </style><div class="pin"></div><div class="bubble"><textarea rows="2" placeholder="Komentarz do tego miejsca"></textarea><div class="row"><span class="keys">Enter dodaje · Esc anuluje</span><button type="button">Dodaj</button></div></div>`;
       const pin = root.querySelector('.pin');
       const bubble = root.querySelector('.bubble');
@@ -354,7 +368,10 @@
         if (!text) return ta.focus();
         finish(text);
       };
-      // Klawisze wpisywane w dymku nie mogą uruchamiać skrótów testowanej strony.
+      // Wszystko, co dzieje się w dymku, obsługujemy na window w fazie capture, czyli zanim zobaczy to
+      // kod strony. Strony z pułapką fokusu, własnymi skrótami albo polem, które po utracie fokusu
+      // samo go odzyskuje, inaczej blokują wpisanie komentarza.
+      const button = root.querySelector('button');
       const onKey = (e) => {
         if (e.type === 'keydown' && e.key === 'Escape') {
           e.preventDefault();
@@ -368,34 +385,52 @@
           submit();
         }
       };
-      // Strona z pułapką fokusu (np. okno modalne) nie może zabrać fokusu z dymka.
-      const onFocus = (e) => {
-        if (e.target === host) e.stopImmediatePropagation();
-      };
-      const keyTypes = ['keydown', 'keyup', 'keypress'];
-      const focusTypes = ['focus', 'focusin'];
-      const stop = (e) => e.stopPropagation();
-      ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'].forEach((t) => host.addEventListener(t, stop));
-      root.addEventListener('mousedown', (e) => {
-        if (!bubble.contains(e.target)) {
+      const onPointer = (e) => {
+        if (e.target !== host) return;
+        e.stopImmediatePropagation();
+        const inner = root.elementFromPoint(e.clientX, e.clientY);
+        if (e.type === 'mousedown' && !(inner && bubble.contains(inner))) {
           e.preventDefault();
           ta.focus();
         }
-      });
-      root.querySelector('button').addEventListener('click', submit);
+        if (e.type === 'click' && inner === button) submit();
+      };
+      // Limit chroni przed pętlą ze stroną, która co chwilę sama ustawia fokus.
+      let refocusLeft = 40;
+      const onFocus = (e) => {
+        if (e.target === window || e.target === document) return;
+        e.stopImmediatePropagation();
+        const leaving = e.type === 'blur' || e.type === 'focusout';
+        if (e.target === host || leaving) return;
+        if (refocusLeft-- > 0) setTimeout(() => host.isConnected && ta.focus(), 0);
+      };
+      const shield = (e) => {
+        if (e.target === host) e.stopImmediatePropagation();
+      };
+      const listeners = [
+        [['keydown', 'keyup', 'keypress'], onKey],
+        [['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu'], onPointer],
+        [['focus', 'focusin', 'blur', 'focusout'], onFocus],
+        [['beforeinput', 'input', 'paste', 'copy', 'cut', 'compositionstart', 'compositionupdate', 'compositionend'], shield],
+      ];
+
+      // Strona nie widziała utraty fokusu, więc po zamknięciu dymka oddajemy go tam, gdzie był.
+      const prevFocus = document.activeElement;
 
       function finish(text) {
-        keyTypes.forEach((t) => window.removeEventListener(t, onKey, true));
-        focusTypes.forEach((t) => window.removeEventListener(t, onFocus, true));
+        listeners.forEach(([types, fn]) => types.forEach((t) => window.removeEventListener(t, fn, true)));
         host.remove();
         cancelActive = null;
+        try {
+          if (prevFocus && prevFocus !== document.body && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+        } catch (_) {}
         resolve(text == null ? null : { text });
       }
 
-      keyTypes.forEach((t) => window.addEventListener(t, onKey, true));
-      focusTypes.forEach((t) => window.addEventListener(t, onFocus, true));
+      listeners.forEach(([types, fn]) => types.forEach((t) => window.addEventListener(t, fn, true)));
       cancelActive = () => finish(null);
       ta.focus();
+      requestAnimationFrame(() => host.isConnected && ta.focus());
     });
   }
 
@@ -404,9 +439,9 @@
     return new Promise((resolve) => {
       const { host, root } = makeHost(true);
       root.innerHTML = `<style>
-        .dim{position:fixed;inset:0;background:rgba(15,10,40,.28)}
-        .sel{position:fixed;border:2px solid #fff;outline:1px solid #7c3aed;box-shadow:0 0 0 100vmax rgba(15,10,40,.38);display:none}
-        .size{position:fixed;background:#7c3aed;color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;padding:2px 6px;border-radius:4px;display:none}
+        .dim{position:fixed;inset:0;background:rgba(0,0,0,.28)}
+        .sel{position:fixed;border:2px solid #fff;outline:1px solid #111;box-shadow:0 0 0 100vmax rgba(0,0,0,.38);display:none}
+        .size{position:fixed;background:#111;color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;padding:2px 6px;border-radius:4px;display:none}
         ${HINT_CSS}
       </style><div class="dim"></div><div class="sel"></div><div class="size"></div><div class="hint">Przeciągnij, aby zaznaczyć fragment. Esc anuluje.</div>`;
       const dim = root.querySelector('.dim');
@@ -470,6 +505,125 @@
       cancelActive = () => finish(null);
     });
   }
+
+  // --- Narzędziownik: przytrzymany prawy przycisk + kółko myszy ----------------------
+  // Kółko otwiera listę przy kursorze i przesuwa wybór, puszczenie przycisku uruchamia narzędzie w panelu.
+  // Działa tam, gdzie menu kontekstowe otwiera się po puszczeniu przycisku (Windows).
+  // Bez „Nagraj”: wybór ekranu do nagrania wymaga kliknięcia w samym panelu.
+  const MENU_TOOLS = [
+    ['pin', 'Pinezka'],
+    ['element', 'Element'],
+    ['area', 'Fragment'],
+    ['visible', 'Ekran'],
+    ['full', 'Cała strona'],
+  ];
+  let toolMenu = null; // { host, items, index }
+  let menuArmed = false;
+  let blockContextMenu = false;
+  let lastMenuStep = 0;
+
+  const swallow = (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+
+  function drawToolMenu() {
+    toolMenu.items.forEach((el, i) => el.classList.toggle('on', i === toolMenu.index));
+  }
+
+  function openToolMenu(x, y) {
+    const { host, root } = makeHost(false);
+    root.innerHTML = `<style>
+      .menu{position:fixed;width:176px;box-sizing:border-box;background:#111;color:#fff;border-radius:10px;padding:6px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+      .item{padding:5px 10px;border-radius:6px}
+      .item.on{background:#fff;color:#111;font-weight:600}
+      .foot{margin-top:4px;padding:5px 10px 2px;border-top:1px solid rgba(255,255,255,.18);font-size:11px;opacity:.75}
+    </style><div class="menu">${MENU_TOOLS.map(([, label]) => `<div class="item">${label}</div>`).join('')}<div class="foot">Puść przycisk, aby wybrać. Esc anuluje.</div></div>`;
+    const menu = root.querySelector('.menu');
+    const height = MENU_TOOLS.length * 29 + 44;
+    menu.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - 184)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y - 16, window.innerHeight - height - 8)) + 'px';
+    toolMenu = { host, items: [...root.querySelectorAll('.item')], index: 0 };
+    drawToolMenu();
+    blockContextMenu = true;
+    window.addEventListener('keydown', onMenuKey, true);
+  }
+
+  // Zamyka listę i zwraca wybrane narzędzie (null, gdy lista nie była otwarta).
+  function closeToolMenu() {
+    if (!toolMenu) return null;
+    const tool = MENU_TOOLS[toolMenu.index][0];
+    toolMenu.host.remove();
+    toolMenu = null;
+    window.removeEventListener('keydown', onMenuKey, true);
+    return tool;
+  }
+
+  function onMenuKey(e) {
+    if (e.key !== 'Escape') return;
+    swallow(e);
+    closeToolMenu();
+  }
+
+  function disarmMenu() {
+    if (!menuArmed) return;
+    menuArmed = false;
+    window.removeEventListener('wheel', onMenuWheel, true);
+  }
+
+  function onMenuWheel(e) {
+    if (!(e.buttons & 2)) return disarmMenu();
+    swallow(e);
+    const now = Date.now();
+    if (now - lastMenuStep < 70) return;
+    lastMenuStep = now;
+    if (!toolMenu) return openToolMenu(e.clientX, e.clientY);
+    const n = MENU_TOOLS.length;
+    toolMenu.index = (toolMenu.index + (e.deltaY > 0 ? 1 : -1) + n) % n;
+    drawToolMenu();
+  }
+
+  // Blokujący nasłuch kółka jest podpięty tylko na czas trzymania prawego przycisku,
+  // żeby nie spowalniać zwykłego przewijania stron.
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button !== 2) return;
+      blockContextMenu = false;
+      if (!tracking || cancelActive || !alive()) return;
+      menuArmed = true;
+      window.addEventListener('wheel', onMenuWheel, { capture: true, passive: false });
+    },
+    true
+  );
+  window.addEventListener(
+    'mouseup',
+    (e) => {
+      if (e.button !== 2) return;
+      disarmMenu();
+      const tool = closeToolMenu();
+      if (!tool) return;
+      swallow(e);
+      send({ type: 'uifb:run-tool', tool });
+    },
+    true
+  );
+  window.addEventListener(
+    'contextmenu',
+    (e) => {
+      if (blockContextMenu) {
+        blockContextMenu = false;
+        swallow(e);
+        return;
+      }
+      disarmMenu();
+    },
+    true
+  );
+  window.addEventListener('blur', () => {
+    disarmMenu();
+    closeToolMenu();
+  });
 
   // --- Wiadomości z panelu i service workera -----------------------------------------
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
