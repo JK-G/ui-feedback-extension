@@ -1,5 +1,5 @@
 // Skrypt izolowany: bufor logów strony, kontekst urządzenia, wybór elementu i fragmentu ekranu,
-// rejestrowanie kliknięć w trybie ścieżki.
+// pinezka z komentarzem, rejestrowanie kliknięć w trybie ścieżki.
 (() => {
   const KEY = '__uifbAgent';
   const alive = () => {
@@ -221,14 +221,15 @@
   const HINT_CSS = `.hint{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#1f1147;color:#fff;font:13px/1.4 system-ui,-apple-system,sans-serif;padding:8px 14px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}`;
 
   // --- Oznaczanie elementu -------------------------------------------------------
-  function pickElement() {
+  // pin = true: ten sam wybór, ale wynik zawiera też kliknięty punkt (pinezka z komentarzem).
+  function pickElement(pin = false) {
     return new Promise((resolve) => {
       const { host, root } = makeHost(false);
       root.innerHTML = `<style>
         .box{position:fixed;border:2px solid #7c3aed;background:rgba(124,58,237,.12);border-radius:3px;pointer-events:none;display:none}
         .tag{position:fixed;background:#7c3aed;color:#fff;font:12px/1.4 ui-monospace,Menlo,monospace;padding:2px 6px;border-radius:4px;pointer-events:none;white-space:nowrap;display:none}
         ${HINT_CSS}
-      </style><div class="box"></div><div class="tag"></div><div class="hint">Kliknij element, który chcesz oznaczyć. Esc anuluje.</div>`;
+      </style><div class="box"></div><div class="tag"></div><div class="hint">${pin ? 'Kliknij miejsce, które chcesz skomentować. Esc anuluje.' : 'Kliknij element, który chcesz oznaczyć. Esc anuluje.'}</div>`;
       const box = root.querySelector('.box');
       const tag = root.querySelector('.tag');
       let current = null;
@@ -252,7 +253,7 @@
       };
       const onClick = (e) => {
         block(e);
-        finish(current || document.elementFromPoint(e.clientX, e.clientY));
+        finish(current || document.elementFromPoint(e.clientX, e.clientY), { x: e.clientX, y: e.clientY });
       };
       const onKey = (e) => {
         if (e.key === 'Escape') {
@@ -270,11 +271,11 @@
         host.remove();
         cancelActive = null;
       }
-      function finish(el) {
+      function finish(el, point) {
         cleanup();
         if (!el) return resolve(null);
         const info = describeElement(el);
-        afterPaint().then(() => resolve(info));
+        afterPaint().then(() => resolve(pin ? { point, element: info } : info));
       }
 
       window.addEventListener('mousemove', onMove, true);
@@ -322,6 +323,80 @@
       url: location.href,
       title: document.title,
     };
+  }
+
+  // --- Pinezka: komentarz przy klikniętym punkcie ------------------------------------
+  // Zrzut jest już zrobiony przez panel, więc dymek może zasłaniać stronę.
+  function pinComment(point) {
+    return new Promise((resolve) => {
+      const { host, root } = makeHost(true);
+      host.style.cursor = 'default';
+      const W = 280;
+      root.innerHTML = `<style>
+        .pin{position:fixed;width:20px;height:20px;margin:-10px 0 0 -10px;box-sizing:border-box;border-radius:50%;border:2.5px solid #7c3aed;background:rgba(124,58,237,.18);box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.35);pointer-events:none}
+        .bubble{position:fixed;width:${W}px;box-sizing:border-box;background:#fff;color:#1c1830;border-radius:10px;padding:8px;box-shadow:0 8px 28px rgba(0,0,0,.3);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+        textarea{display:block;width:100%;box-sizing:border-box;min-height:54px;resize:none;border:1px solid #d9d4ea;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;background:#fff;outline:none}
+        textarea:focus{border-color:#7c3aed}
+        .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+        .keys{font-size:11px;color:#6b6684}
+        button{font:inherit;font-weight:600;color:#fff;background:#6d28d9;border:none;border-radius:6px;padding:5px 12px;cursor:pointer}
+      </style><div class="pin"></div><div class="bubble"><textarea rows="2" placeholder="Komentarz do tego miejsca"></textarea><div class="row"><span class="keys">Enter dodaje · Esc anuluje</span><button type="button">Dodaj</button></div></div>`;
+      const pin = root.querySelector('.pin');
+      const bubble = root.querySelector('.bubble');
+      const ta = root.querySelector('textarea');
+      Object.assign(pin.style, { left: point.x + 'px', top: point.y + 'px' });
+      bubble.style.left = Math.max(8, Math.min(point.x + 16, window.innerWidth - W - 8)) + 'px';
+      if (point.y + 150 < window.innerHeight) bubble.style.top = point.y + 16 + 'px';
+      else bubble.style.bottom = window.innerHeight - point.y + 16 + 'px';
+
+      const submit = () => {
+        const text = ta.value.trim();
+        if (!text) return ta.focus();
+        finish(text);
+      };
+      // Klawisze wpisywane w dymku nie mogą uruchamiać skrótów testowanej strony.
+      const onKey = (e) => {
+        if (e.type === 'keydown' && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return finish(null);
+        }
+        if (e.target !== host) return;
+        e.stopImmediatePropagation();
+        if (e.type === 'keydown' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          submit();
+        }
+      };
+      // Strona z pułapką fokusu (np. okno modalne) nie może zabrać fokusu z dymka.
+      const onFocus = (e) => {
+        if (e.target === host) e.stopImmediatePropagation();
+      };
+      const keyTypes = ['keydown', 'keyup', 'keypress'];
+      const focusTypes = ['focus', 'focusin'];
+      const stop = (e) => e.stopPropagation();
+      ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'].forEach((t) => host.addEventListener(t, stop));
+      root.addEventListener('mousedown', (e) => {
+        if (!bubble.contains(e.target)) {
+          e.preventDefault();
+          ta.focus();
+        }
+      });
+      root.querySelector('button').addEventListener('click', submit);
+
+      function finish(text) {
+        keyTypes.forEach((t) => window.removeEventListener(t, onKey, true));
+        focusTypes.forEach((t) => window.removeEventListener(t, onFocus, true));
+        host.remove();
+        cancelActive = null;
+        resolve(text == null ? null : { text });
+      }
+
+      keyTypes.forEach((t) => window.addEventListener(t, onKey, true));
+      focusTypes.forEach((t) => window.addEventListener(t, onFocus, true));
+      cancelActive = () => finish(null);
+      ta.focus();
+    });
   }
 
   // --- Zaznaczanie fragmentu --------------------------------------------------------
@@ -411,6 +486,14 @@
       case 'uifb:pick-element':
         if (cancelActive) cancelActive();
         pickElement().then(sendResponse);
+        return true;
+      case 'uifb:pin-point':
+        if (cancelActive) cancelActive();
+        pickElement(true).then(sendResponse);
+        return true;
+      case 'uifb:pin-comment':
+        if (cancelActive) cancelActive();
+        pinComment(msg.point).then(sendResponse);
         return true;
       case 'uifb:select-area':
         if (cancelActive) cancelActive();

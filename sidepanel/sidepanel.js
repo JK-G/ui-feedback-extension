@@ -206,6 +206,55 @@ async function highlightImage(dataUrl, rect, viewportWidth) {
   return c.convertToBlob({ type: 'image/png' });
 }
 
+// Pinezka: wycinek wokół elementu (gdy jest mały) albo wokół klikniętego punktu, ze znacznikiem w tym punkcie.
+async function pinImage(dataUrl, pt) {
+  const bmp = await bitmapFrom(dataUrl);
+  const vw = pt.element.viewport.width;
+  const vh = pt.element.viewport.height;
+  const s = bmp.width / vw;
+  const el = pt.element.rect;
+  const byElement = el.width > 0 && el.height > 0 && el.width <= vw * 0.6 && el.height <= vh * 0.6;
+  let w = byElement ? Math.max(360, el.width + 112) : 520;
+  let hh = byElement ? Math.max(240, el.height + 112) : 360;
+  w = Math.min(w, vw);
+  hh = Math.min(hh, vh);
+  const cx = byElement ? el.x + el.width / 2 : pt.point.x;
+  const cy = byElement ? el.y + el.height / 2 : pt.point.y;
+  const x = Math.max(0, Math.min(cx - w / 2, vw - w));
+  const y = Math.max(0, Math.min(cy - hh / 2, vh - hh));
+  const sx = Math.round(x * s);
+  const sy = Math.round(y * s);
+  const sw = Math.max(1, Math.min(bmp.width - sx, Math.round(w * s)));
+  const sh = Math.max(1, Math.min(bmp.height - sy, Math.round(hh * s)));
+  const c = new OffscreenCanvas(sw, sh);
+  const g = c.getContext('2d');
+  g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+  if (byElement) {
+    g.lineWidth = Math.max(2, Math.round(2 * s));
+    g.strokeStyle = '#ef4444';
+    g.strokeRect((el.x - x) * s, (el.y - y) * s, el.width * s, el.height * s);
+  }
+  // Pierścień zamiast pełnego koła, żeby nie zasłaniać komentowanego miejsca.
+  const px = (pt.point.x - x) * s;
+  const py = (pt.point.y - y) * s;
+  g.beginPath();
+  g.arc(px, py, 10 * s, 0, Math.PI * 2);
+  g.fillStyle = 'rgba(239, 68, 68, 0.18)';
+  g.fill();
+  g.lineWidth = 6 * s;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.lineWidth = 3 * s;
+  g.strokeStyle = '#ef4444';
+  g.stroke();
+  g.beginPath();
+  g.arc(px, py, 1.5 * s, 0, Math.PI * 2);
+  g.fillStyle = '#ef4444';
+  g.fill();
+  const blob = await c.convertToBlob({ type: 'image/png' });
+  return { blob, mode: byElement ? 'element' : 'area', crop: { x, y, width: w, height: hh } };
+}
+
 // --- Model: sesja, szkic, strony ---------------------------------------------------------------
 
 const newDraft = () => ({ id: uid(), text: '', pages: [], attachments: [], createdAt: Date.now() });
@@ -388,6 +437,34 @@ async function commitDraft() {
   renderNotes();
   toast(`Dodano uwagę ${state.session.notes.length}`, false, undoAction);
   $('text').focus();
+}
+
+// Szybka uwaga z pinezki: trafia od razu na listę i nie rusza uwagi pisanej w edytorze.
+async function addPinNote(text, img, pt, tab) {
+  const el = pt.element;
+  const now = Date.now();
+  const page = newPage(tab.id, el.url, el.title || tab.title, 'start');
+  await fillContext(page, true);
+  const a = {
+    id: uid(),
+    type: 'pin',
+    at: now,
+    caption: img.mode === 'element' ? el.label || '' : '',
+    url: el.url,
+    title: el.title || '',
+    meta: { pin: { point: pt.point, mode: img.mode, crop: img.crop }, element: el },
+    pageId: page.id,
+  };
+  a.blobKey = 'att:' + a.id;
+  a.mime = img.blob.type;
+  a.size = img.blob.size;
+  await putBlob(a.blobKey, img.blob);
+  const num = state.session.notes.length + 1;
+  pushHistory(`Dodano uwagę ${num} (pinezka)`);
+  state.session.notes.push({ id: uid(), text, pages: [page], attachments: [a], createdAt: now, savedAt: now, updatedAt: now });
+  await saveNow();
+  renderNotes();
+  toast(`Dodano uwagę ${num} z pinezką`, false, undoAction);
 }
 
 async function clearDraft() {
@@ -666,6 +743,27 @@ async function toolElement() {
   const blob = await highlightImage(dataUrl, info.rect, info.viewport.width);
   await addAttachment('element', blob, { url: info.url, title: info.title, tabId: tab.id, caption: info.label, meta: { element: info } });
   toast('Oznaczono element');
+}
+
+// Pinezka: klik w punkt, zrzut (zanim dymek zasłoni stronę), komentarz w dymku przy punkcie.
+async function toolPin() {
+  const tab = await activeTab();
+  await ensureAgent(tab);
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+    cancelOverlay(tab)();
+  };
+  setBusy('Kliknij miejsce na stronie. Esc anuluje.', cancel);
+  const pt = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pin-point' }, { frameId: 0 });
+  if (!pt || cancelled) return;
+  const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+  if (cancelled) return;
+  setBusy('Wpisz komentarz przy pinezce na stronie. Esc anuluje.', cancel);
+  const res = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pin-comment', point: pt.point }, { frameId: 0 });
+  if (!res || cancelled) return;
+  setBusy('Zapisuję pinezkę…');
+  await addPinNote(res.text, await pinImage(dataUrl, pt), pt, tab);
 }
 
 async function toolRecord() {
@@ -1169,6 +1267,33 @@ function renderToolsState() {
   });
 }
 
+// --- Skróty narzędzi zaznaczania ---------------------------------------------------------------
+// S jak wycinek ekranu (Win+Shift+S), C jak wybór elementu w DevTools (Ctrl+Shift+C), P jak pinezka.
+
+const TOOL_KEYS = { s: 'area', c: 'element', p: 'pin' };
+const TOOL_COMMANDS = { 'tool-area': 'area', 'tool-element': 'element', 'tool-pin': 'pin' };
+
+// Skrót użyty w trakcie zaznaczania anuluje je, tak jak Esc.
+function runTool(name) {
+  if (state.busy) {
+    if (busyCancelFn) $('busyCancel').click();
+    return;
+  }
+  const btn = document.querySelector(`.tools button[data-tool="${name}"]`);
+  if (btn && !btn.disabled) btn.click();
+}
+
+// Podpowiedzi przycisków pokazują skróty faktycznie ustawione w chrome://extensions/shortcuts.
+async function renderShortcuts() {
+  const commands = await chrome.commands.getAll();
+  for (const [command, tool] of Object.entries(TOOL_COMMANDS)) {
+    const btn = document.querySelector(`.tools button[data-tool="${tool}"]`);
+    const key = Object.keys(TOOL_KEYS).find((k) => TOOL_KEYS[k] === tool).toUpperCase();
+    const cmd = commands.find((c) => c.name === command);
+    btn.title += cmd && cmd.shortcut ? ` (${cmd.shortcut}, w panelu samo ${key})` : ` (w panelu ${key})`;
+  }
+}
+
 // --- Arkusze -------------------------------------------------------------------------------------
 
 function openSheet(id) {
@@ -1383,8 +1508,14 @@ function bindUI() {
     if (!isEmpty(draft())) await clearDraft();
   }));
 
-  const tools = { visible: toolVisible, full: toolFull, area: toolArea, element: toolElement, record: toolRecord };
+  const tools = { visible: toolVisible, full: toolFull, area: toolArea, element: toolElement, pin: toolPin, record: toolRecord };
   document.querySelectorAll('.tools button').forEach((b) => b.addEventListener('click', guarded(tools[b.dataset.tool])));
+  chrome.commands.onCommand.addListener((command, tab) => {
+    if (!TOOL_COMMANDS[command] || !state.session) return;
+    if (tab && tab.windowId !== state.windowId) return;
+    runTool(TOOL_COMMANDS[command]);
+  });
+  renderShortcuts().catch(() => {});
   $('busyCancel').addEventListener('click', () => {
     if (busyCancelFn) busyCancelFn();
     clearBusy();
@@ -1414,6 +1545,13 @@ function bindUI() {
         return;
       }
       ['sessionsSheet', 'historySheet'].forEach(closeSheet);
+    }
+    // Same litery działają tylko poza polami tekstowymi; z każdego miejsca działają skróty z manifestu.
+    const tool = TOOL_KEYS[e.key.toLowerCase()];
+    const sheetOpen = !$('sessionsSheet').hidden || !$('historySheet').hidden;
+    if (tool && !inField && !sheetOpen && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat) {
+      e.preventDefault();
+      runTool(tool);
     }
   });
 

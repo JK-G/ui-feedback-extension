@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UI Feedback",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Panel boczny do testów UI: notatki, zrzuty ekranu, oznaczanie elementów, dane z konsoli, nagrywanie ekranu i ścieżka przeklikania.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -54,6 +54,18 @@
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+F" },
       "description": "Otwórz panel UI Feedback"
+    },
+    "tool-area": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Zaznacz fragment ekranu"
+    },
+    "tool-element": {
+      "suggested_key": { "default": "Alt+Shift+C" },
+      "description": "Wskaż element na stronie"
+    },
+    "tool-pin": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "Pinezka z komentarzem"
     }
   }
 }

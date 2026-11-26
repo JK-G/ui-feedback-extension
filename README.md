@@ -27,7 +27,7 @@ Pobierz nowy ZIP, podmień zawartość tego samego folderu i kliknij ikonę odś
 
 Folder musi zostać pod tą samą ścieżką. Chrome rozpoznaje rozpakowaną wtyczkę po ścieżce, więc po przeniesieniu folderu nie pokaże zapisanych sesji. Przed aktualizacją zrób „Eksport ZIP” ważnych sesji: taki plik wczytasz z powrotem przez „Wczytaj z pliku”.
 
-## Jak działa (v0.3)
+## Jak działa (v0.4)
 
 Pracujesz w **sesji testów** (np. „Testy: app.example.com · 25.11”). Na górze panelu piszesz bieżącą uwagę, „Dodaj uwagę” (`Ctrl+Enter`, na Macu `⌘↵`) odkłada ją na listę poniżej. Uwagi się kumulują, każdą można rozwinąć i edytować (opis, strony, załączniki). Eksport robisz na końcu, dla całej sesji.
 
@@ -46,7 +46,18 @@ Pracujesz w **sesji testów** (np. „Testy: app.example.com · 25.11”). Na g�
 | Cała | Zrzut całej długości strony (na chwilę pojawia się pasek „wtyczka debuguje tę kartę”), limit 20 000 px. |
 | Fragment | Przeciągasz prostokąt na stronie. |
 | Element | Klikasz element: zrzut z obrysem + selektor, wymiary, style. |
+| Pinezka | Klikasz miejsce na stronie i wpisujesz komentarz w dymku obok. Enter dodaje gotową uwagę na listę, bez ruszania tej pisanej w edytorze. Zrzut robi się sam: wycinek wokół małego elementu (z obrysem i danymi elementu) albo wokół klikniętego punktu. |
 | Nagraj | Nagranie karty, okna lub ekranu (WebM); w raporcie widać, które strony przypadły na które sekundy. |
+
+**Skróty narzędzi zaznaczania** (działają przy otwartym panelu):
+
+| Narzędzie | Z każdego miejsca | W panelu, poza polem tekstowym |
+|---|---|---|
+| Fragment | `Alt+Shift+S` | `S` |
+| Element | `Alt+Shift+C` | `C` |
+| Pinezka | `Alt+Shift+P` | `P` |
+
+`Esc` albo ten sam skrót jeszcze raz anuluje zaznaczanie. Skróty zmienisz w `chrome://extensions/shortcuts`. Jeśli po aktualizacji wtyczki nie działają, ustaw je tam ręcznie.
 
 **Eksport sesji (ZIP):** `raport.md` (spis uwag + każda uwaga ze stronami, błędami i załącznikami), `dane.json`, `media/`. **Eksport MD** pobiera sam raport jako plik `.md` (bez zrzutów i nagrań), „Kopiuj” daje raport do schowka, a w rozwiniętej uwadze jest „Kopiuj jako Markdown” dla pojedynczej uwagi (np. do ClickUp).
 
@@ -77,7 +88,7 @@ Chrome przy instalacji ostrzeże, że wtyczka może czytać dane na wszystkich s
 - Przy kliknięciach w polach formularzy zapisywana jest tylko nazwa lub placeholder pola, nigdy wpisana wartość.
 - Logi konsoli strony mogą zawierać dane z aplikacji. Przed wysłaniem paczki dalej przejrzyj `dane.json`.
 
-## Ograniczenia wersji 0.3
+## Ograniczenia wersji 0.4
 
 - Dyktowanie: przycisk mikrofonu jest zaślepką. Panel boczny Chrome nie potrafi sam poprosić o dostęp do mikrofonu, więc wymaga osobnej strony z jednorazową zgodą (do zrobienia w kolejnej wersji).
 - Logi zbierają się z głównej ramki strony, nie z iframe'ów (np. widget osadzony w ramce).
@@ -92,7 +103,7 @@ Chrome przy instalacji ostrzeże, że wtyczka może czytać dane na wszystkich s
 manifest.json          MV3, uprawnienia
 background.js          otwieranie panelu ikoną, włączanie zbierania logów i kliknięć na czas otwartego panelu
 content/hook-main.js   przechwytywanie konsoli, wyjątków, fetch/XHR (świat strony)
-content/agent.js       kontekst urządzenia, wybór elementu i fragmentu, kliknięcia
+content/agent.js       kontekst urządzenia, wybór elementu i fragmentu, pinezka, kliknięcia
 sidepanel/             UI panelu: sesje, ścieżka stron, zrzuty, nagrywanie, eksport
 viewer/                podgląd załącznika w nowej karcie
 lib/                   IndexedDB, zapis i odczyt ZIP, raport Markdown
