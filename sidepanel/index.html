@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI Feedback</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="top">
+    <button id="openSessions" class="btn ghost with-icon" title="Ostatnie sesje, nowa sesja, wczytaj z pliku">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      <span>Sesje</span>
+    </button>
+    <span id="saveState" class="save-state"></span>
+    <button id="undoBtn" class="btn icon ghost" title="Cofnij ostatnią zmianę (⌘Z)" aria-label="Cofnij">
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+    </button>
+    <button id="openHistory" class="btn icon ghost" title="Historia zmian" aria-label="Historia zmian">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+    </button>
+  </header>
+
+  <main>
+    <input id="sessionTitle" class="session-title" placeholder="Nazwa sesji testów" autocomplete="off" aria-label="Nazwa sesji">
+
+    <section class="card composer">
+      <div id="scope" class="scope"></div>
+
+      <div class="field">
+        <textarea id="text" rows="6" placeholder="Opisz problem albo pomysł…"></textarea>
+        <button id="dictate" class="icon-btn mic" disabled title="Dyktowanie: w kolejnej wersji" aria-label="Dyktowanie (wkrótce)">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+      </div>
+
+      <div class="tools">
+        <button data-tool="visible" title="Zrzut widocznej części strony">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Ekran</span>
+        </button>
+        <button data-tool="full" title="Zrzut całej strony, łącznie z częścią poniżej ekranu">
+          <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+          <span>Cała</span>
+        </button>
+        <button data-tool="area" title="Zaznacz fragment ekranu">
+          <svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg>
+          <span>Fragment</span>
+        </button>
+        <button data-tool="element" title="Wskaż element na stronie">
+          <svg viewBox="0 0 24 24"><path d="M4 4l7 16 2-7 7-2z"/></svg>
+          <span>Element</span>
+        </button>
+        <button data-tool="record" id="recBtn" title="Nagraj ekran (karta, okno lub cały ekran)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" class="fill"/></svg>
+          <span id="recLabel">Nagraj</span>
+        </button>
+      </div>
+
+      <div id="busy" class="busy" hidden>
+        <span id="busyText"></span>
+        <button id="busyCancel" class="btn link small">Anuluj</button>
+      </div>
+
+      <ul id="draftAtts" class="atts"></ul>
+
+      <div class="row">
+        <button id="commit" class="btn primary grow">Dodaj uwagę <kbd>⌘↵</kbd></button>
+        <button id="clearDraft" class="btn">Wyczyść</button>
+      </div>
+    </section>
+
+    <section class="list">
+      <h2>Uwagi w sesji <span id="noteCount" class="count"></span></h2>
+      <ol id="notes" class="notes"></ol>
+      <p id="notesEmpty" class="muted small">Dodane uwagi zbierają się tutaj. Możesz je rozwinąć i edytować. Eksport robisz na końcu, dla całej sesji.</p>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <button id="exportZip" class="btn primary" title="Raport, dane i wszystkie zrzuty oraz nagrania. Ten plik można później wczytać jako sesję.">Eksport ZIP</button>
+    <button id="exportMd" class="btn" title="Pobierz sam raport jako plik .md (bez zrzutów i nagrań)">Eksport MD</button>
+    <button id="copyMd" class="btn" title="Raport sesji do schowka, bez plików">Kopiuj</button>
+    <button id="deleteSession" class="btn danger icon" title="Usuń sesję (można przywrócić)" aria-label="Usuń sesję">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+    </button>
+  </footer>
+
+  <!-- Arkusz: sesje -->
+  <div id="sessionsSheet" class="sheet" hidden role="dialog" aria-label="Sesje testów">
+    <div class="sheet-head">
+      <h2>Sesje testów</h2>
+      <button class="x big" data-close="sessionsSheet" aria-label="Zamknij">×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="row">
+        <button id="newSession" class="btn primary grow">+ Nowa sesja</button>
+        <button id="importSession" class="btn grow" title="Wczytaj paczkę ZIP z eksportu (albo dane.json)">Wczytaj z pliku</button>
+        <input id="importFile" type="file" accept=".zip,.json,application/zip,application/json" hidden>
+      </div>
+      <p class="hint">Plik ZIP z „Eksport ZIP” jest jednocześnie zapisem sesji: można go wczytać na innym komputerze albo przekazać dalej.</p>
+      <h3>Ostatnie</h3>
+      <ul id="sessionList" class="slist"></ul>
+      <div id="trashBox" hidden>
+        <h3>Ostatnio usunięte <span class="count">(przechowywane 14 dni)</span></h3>
+        <ul id="trashList" class="slist"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arkusz: historia -->
+  <div id="historySheet" class="sheet" hidden role="dialog" aria-label="Historia zmian">
+    <div class="sheet-head">
+      <h2>Historia zmian</h2>
+      <button class="x big" data-close="historySheet" aria-label="Zamknij">×</button>
+    </div>
+    <div class="sheet-body">
+      <p class="hint">Stan sesji sprzed każdej zmiany. „Przywróć” wraca do tego momentu, a obecny stan też trafia do historii, więc niczego nie tracisz.</p>
+      <ol id="historyList" class="hlist"></ol>
+      <p id="historyEmpty" class="muted small">Brak zmian w tej sesji.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toastText"></span>
+    <button id="toastAction" class="toast-action" hidden></button>
+  </div>
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>
