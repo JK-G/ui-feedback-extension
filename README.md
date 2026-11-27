@@ -57,7 +57,7 @@ Pracujesz w **sesji testów** (np. „Testy: app.example.com · 25.11”). Na g�
 | Element | `Alt+Shift+C` | `C` |
 | Pinezka | `Alt+Shift+P` | `P` |
 
-**Narzędziownik pod myszą:** przytrzymaj prawy przycisk na stronie i przewiń kółkiem. Przy kursorze otworzy się lista narzędzi (Pinezka, Element, Fragment, Ekran, Cała strona), kółko przesuwa wybór, a puszczenie przycisku uruchamia narzędzie. `Esc` zamyka listę. Działa na Windowsie przy otwartym panelu. Na Macu i Linuksie menu kontekstowe otwiera się już przy wciśnięciu przycisku, więc gest nie zadziała.
+**Narzędziownik pod myszą:** przytrzymaj prawy przycisk na stronie przez sekundę, nie ruszając myszą. Pierścień przy kursorze pokazuje odliczanie, potem otwiera się lista narzędzi (Pinezka, Element, Fragment, Ekran, Cała strona). Wybór zmieniasz kółkiem albo ruchem myszy, a strona od razu pokazuje, co narzędzie obejmie: wycinek pinezki, obrys elementu, ramkę ekranu. Puszczenie przycisku uruchamia narzędzie. Pinezka i Element biorą miejsce, w którym zacząłeś trzymać przycisk, bez dodatkowego klikania. Kółko w trakcie trzymania otwiera listę bez czekania, `Esc` ją zamyka. Krótki prawy klik działa jak zwykle. Gest działa na Windowsie przy otwartym panelu. Na Macu i Linuksie menu kontekstowe otwiera się już przy wciśnięciu przycisku, więc gest nie zadziała.
 
 `Esc` albo ten sam skrót jeszcze raz anuluje zaznaczanie. Skróty zmienisz w `chrome://extensions/shortcuts`. Jeśli po aktualizacji wtyczki nie działają, ustaw je tam ręcznie.
 

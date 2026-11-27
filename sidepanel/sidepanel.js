@@ -157,6 +157,13 @@ async function ensureAgent(tab) {
   await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content/agent.js'] });
 }
 
+// Narzędziownik na stronie (przytrzymany prawy przycisk) wymaga agenta w karcie. Karty otwarte przed
+// instalacją albo przeładowaniem wtyczki go nie mają, więc panel dokłada go przy starcie i zmianie karty.
+function primeAgent(tab) {
+  if (!tab || !tab.id || isRestricted(tab.url || tab.pendingUrl || '')) return;
+  ensureAgent(tab).catch(() => {});
+}
+
 async function ask(tab, msg) {
   await ensureAgent(tab);
   return chrome.tabs.sendMessage(tab.id, msg, { frameId: 0 });
@@ -732,11 +739,15 @@ async function toolArea() {
   toast('Dodano fragment ekranu');
 }
 
-async function toolElement() {
+// preset: miejsce wskazane narzędziownikiem na stronie ({ point, element }), wtedy bez klikania.
+async function toolElement(preset = null) {
   const tab = await activeTab();
   await ensureAgent(tab);
-  setBusy('Kliknij element na stronie. Esc anuluje.', cancelOverlay(tab));
-  const info = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pick-element' }, { frameId: 0 });
+  let info = preset && preset.element;
+  if (!info) {
+    setBusy('Kliknij element na stronie. Esc anuluje.', cancelOverlay(tab));
+    info = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pick-element' }, { frameId: 0 });
+  }
   if (!info) return;
   setBusy('Zapisuję element…');
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
@@ -746,7 +757,7 @@ async function toolElement() {
 }
 
 // Pinezka: klik w punkt, zrzut (zanim dymek zasłoni stronę), komentarz w dymku przy punkcie.
-async function toolPin() {
+async function toolPin(preset = null) {
   const tab = await activeTab();
   await ensureAgent(tab);
   let cancelled = false;
@@ -754,8 +765,11 @@ async function toolPin() {
     cancelled = true;
     cancelOverlay(tab)();
   };
-  setBusy('Kliknij miejsce na stronie. Esc anuluje.', cancel);
-  const pt = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pin-point' }, { frameId: 0 });
+  let pt = preset;
+  if (!pt) {
+    setBusy('Kliknij miejsce na stronie. Esc anuluje.', cancel);
+    pt = await chrome.tabs.sendMessage(tab.id, { type: 'uifb:pin-point' }, { frameId: 0 });
+  }
   if (!pt || cancelled) return;
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
   if (cancelled) return;
@@ -1275,14 +1289,27 @@ const TOOL_COMMANDS = { 'tool-area': 'area', 'tool-element': 'element', 'tool-pi
 // Narzędzia, które wolno uruchomić z narzędziownika na stronie (lista w content/agent.js).
 const MENU_TOOLS = ['pin', 'element', 'area', 'visible', 'full'];
 
+// Miejsce wskazane narzędziownikiem: punkt i opis elementu z content/agent.js.
+function toolPreset(msg) {
+  const pt = msg.point;
+  const el = msg.element;
+  const num = (v) => typeof v === 'number' && isFinite(v);
+  if (!pt || !el || !el.rect || !el.viewport) return null;
+  if (![pt.x, pt.y, el.rect.x, el.rect.y, el.rect.width, el.rect.height, el.viewport.width, el.viewport.height].every(num)) return null;
+  return { point: { x: pt.x, y: pt.y }, element: el };
+}
+const PRESET_TOOLS = { pin: (preset) => toolPin(preset), element: (preset) => toolElement(preset) };
+
 // Skrót użyty w trakcie zaznaczania anuluje je, tak jak Esc.
-function runTool(name) {
+function runTool(name, preset = null) {
   if (state.busy) {
     if (busyCancelFn) $('busyCancel').click();
     return;
   }
   const btn = document.querySelector(`.tools button[data-tool="${name}"]`);
-  if (btn && !btn.disabled) btn.click();
+  if (!btn || btn.disabled) return;
+  if (preset && PRESET_TOOLS[name]) guarded(PRESET_TOOLS[name])(preset);
+  else btn.click();
 }
 
 // Podpowiedzi przycisków pokazują skróty faktycznie ustawione w chrome://extensions/shortcuts.
@@ -1407,6 +1434,7 @@ function bindBrowserEvents() {
     try {
       const tab = await chrome.tabs.get(tabId);
       onFocusPage(tab.id, tab.url || tab.pendingUrl || '', tab.title, 'tab_switch');
+      primeAgent(tab);
     } catch (_) {}
   });
 
@@ -1448,8 +1476,8 @@ function bindBrowserEvents() {
   chrome.runtime.onMessage.addListener((msg, sender) => {
     if (!sender.tab || !state.session) return;
     if (msg.type === 'uifb:run-tool') {
-      // Narzędziownik na stronie (prawy przycisk + kółko) w aktywnej karcie okna tego panelu.
-      if (sender.tab.windowId === state.windowId && sender.tab.active && MENU_TOOLS.includes(msg.tool)) runTool(msg.tool);
+      // Narzędziownik na stronie (przytrzymany prawy przycisk) w aktywnej karcie okna tego panelu.
+      if (sender.tab.windowId === state.windowId && sender.tab.active && MENU_TOOLS.includes(msg.tool)) runTool(msg.tool, toolPreset(msg));
       return;
     }
     const d = draft();
@@ -1515,7 +1543,8 @@ function bindUI() {
     if (!isEmpty(draft())) await clearDraft();
   }));
 
-  const tools = { visible: toolVisible, full: toolFull, area: toolArea, element: toolElement, pin: toolPin, record: toolRecord };
+  // Bez argumentów: zdarzenie kliknięcia nie może trafić do narzędzia jako wskazane miejsce.
+  const tools = { visible: toolVisible, full: toolFull, area: toolArea, element: () => toolElement(), pin: () => toolPin(), record: toolRecord };
   document.querySelectorAll('.tools button').forEach((b) => b.addEventListener('click', guarded(tools[b.dataset.tool])));
   chrome.commands.onCommand.addListener((command, tab) => {
     if (!TOOL_COMMANDS[command] || !state.session) return;
@@ -1588,6 +1617,7 @@ async function init() {
   try {
     const tab = await activeTab();
     state.focus = { tabId: tab.id, url: tab.url || '', title: tab.title || '' };
+    primeAgent(tab);
   } catch (_) {}
   state.index = (await store.get('sessionsIndex')) || [];
   await purgeOldTrash();
